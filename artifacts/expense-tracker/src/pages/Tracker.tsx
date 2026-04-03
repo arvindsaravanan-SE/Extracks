@@ -93,7 +93,6 @@ export default function Tracker() {
 
     setXp("");
     setAmount("");
-    setDate(new Date().toISOString().slice(0, 10));
     setErrors({});
 
     setTimeout(() => {

@@ -77,6 +77,7 @@ export default function Analytics() {
 
       const ChartModule = await import("chart.js");
       ChartModule.Chart.register(
+        ChartModule.BarController,
         ChartModule.CategoryScale,
         ChartModule.LinearScale,
         ChartModule.BarElement,
