@@ -102,9 +102,9 @@ export default function Tracker() {
     addEntry({ date, xp: xp.trim(), amount: amt, type: entryType });
 
     if (entryType === "lost") {
-      showToast("damage", `💔 Damage taken: ₹${amt.toLocaleString("en-IN")}`);
+      showToast("damage", `💔 That hurt your wallet — ₹${amt.toLocaleString("en-IN")}`);
     } else {
-      showToast("reward", `✨ Reward earned: ₹${amt.toLocaleString("en-IN")}`);
+      showToast("reward", `💪 Great job earning — ₹${amt.toLocaleString("en-IN")}`);
     }
 
     setXp("");

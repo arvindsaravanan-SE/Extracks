@@ -765,3 +765,18 @@ tr:hover .delete-btn {
   border-radius: 8px;
   padding: 12px 16px;
 }
+
+.goals-warning-box {
+  background: hsl(0 84% 60% / 0.12);
+  border: 1px solid hsl(0 84% 60% / 0.5);
+  border-radius: 8px;
+  padding: 12px 16px;
+  animation: danger-pulse 1.5s ease-in-out infinite;
+}
+
+.goals-danger-box {
+  background: hsl(0 84% 60% / 0.08);
+  border: 1px solid hsl(0 84% 60% / 0.35);
+  border-radius: 8px;
+  padding: 12px 16px;
+}

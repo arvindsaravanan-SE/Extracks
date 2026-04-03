@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useExpenseStore } from "@/hooks/useExpenseStore";
-import { Target, Flame, Calendar, TrendingUp, Trophy } from "lucide-react";
+import { Target, Flame, Calendar, TrendingUp, AlertTriangle, Trophy } from "lucide-react";
 
 const GOAL_KEY = "expense_tracker_goal";
 
@@ -12,8 +12,16 @@ function loadGoal(): number {
   return 0;
 }
 
+function currentMonthPrefix(): string {
+  return new Date().toISOString().slice(0, 7); // "YYYY-MM"
+}
+
+function todayStr(): string {
+  return new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+}
+
 export default function Goals() {
-  const { store, currentBalance, streak } = useExpenseStore();
+  const { store, streak } = useExpenseStore();
   const [savingsGoal, setSavingsGoalState] = useState<number>(loadGoal);
   const [goalInput, setGoalInput] = useState(
     loadGoal() > 0 ? loadGoal().toString() : ""
@@ -30,49 +38,89 @@ export default function Goals() {
     }
   }
 
-  const noSpendDays = (() => {
-    if (store.entries.length === 0) return 0;
-    const spendDates = new Set(
-      store.entries.filter((e) => e.type === "lost").map((e) => e.date)
-    );
-    const allDates = [...new Set(store.entries.map((e) => e.date))];
-    return allDates.filter((d) => !spendDates.has(d)).length;
-  })();
+  const monthPrefix = currentMonthPrefix();
+  const today = todayStr();
 
-  const savings = currentBalance - store.startingMoney;
+  // Current month entries only
+  const monthEntries = store.entries.filter((e) =>
+    e.date.startsWith(monthPrefix)
+  );
+
+  // Monthly savings = total gained this month - total lost this month
+  const monthGained = monthEntries
+    .filter((e) => e.type === "gained")
+    .reduce((s, e) => s + e.amount, 0);
+  const monthLost = monthEntries
+    .filter((e) => e.type === "lost")
+    .reduce((s, e) => s + e.amount, 0);
+  const monthlySavings = monthGained - monthLost;
+
+  // No Spend Days: days in current month where total lost = 0
+  const dailySpendMap: Record<string, number> = {};
+  for (const e of monthEntries) {
+    if (e.type === "lost") {
+      dailySpendMap[e.date] = (dailySpendMap[e.date] || 0) + e.amount;
+    }
+  }
+
+  // All distinct days that appear in current month entries
+  const monthDays = [...new Set(monthEntries.map((e) => e.date))];
+  const noSpendDays = monthDays.filter(
+    (d) => (dailySpendMap[d] || 0) === 0
+  ).length;
+
+  // Today's total spent
+  const todaySpent = store.entries
+    .filter((e) => e.date === today && e.type === "lost")
+    .reduce((s, e) => s + e.amount, 0);
+  const dailyLimitExceeded = todaySpent > 500;
+
+  // Goal progress
   const progressPercent =
     savingsGoal > 0
-      ? Math.min(100, Math.max(0, (savings / savingsGoal) * 100))
+      ? Math.min(100, Math.max(0, (monthlySavings / savingsGoal) * 100))
       : 0;
-  const remaining = savingsGoal > 0 ? Math.max(0, savingsGoal - savings) : 0;
-  const goalReached = savingsGoal > 0 && savings >= savingsGoal;
+  const remaining =
+    savingsGoal > 0 ? Math.max(0, savingsGoal - monthlySavings) : 0;
+  const goalReached = savingsGoal > 0 && monthlySavings >= savingsGoal;
+  const isOverspending = monthlySavings < 0;
 
   function fmt(n: number) {
     return `₹${Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
   }
 
   function getMotivation(): string {
-    if (savingsGoal <= 0) return "Set a goal above to begin your savings quest!";
-    if (progressPercent >= 100) return "🏆 Goal smashed! You are a true savings champion!";
-    if (progressPercent >= 75) return "⚡ Almost there! One final push!";
-    if (progressPercent >= 50) return "🔥 Past the halfway mark — don't stop now!";
+    if (isOverspending) return "⚠️ You're spending more than you're earning this month.";
+    if (savingsGoal <= 0) return "Set a monthly goal above to begin your savings quest!";
+    if (progressPercent >= 100) return "🏆 Monthly goal smashed! You're a savings champion!";
+    if (progressPercent >= 75) return "⚡ Almost there! One final push this month!";
+    if (progressPercent >= 50) return "🔥 Past the halfway mark — keep going!";
     if (progressPercent >= 25) return "💪 Good progress! Every rupee counts!";
-    return "🎯 Quest started. Stay focused, spend less!";
+    return "🎯 Stay focused, spend less this month!";
   }
 
   const progressColor =
-    progressPercent >= 70
+    isOverspending
+      ? "health-red"
+      : progressPercent >= 70
       ? "health-green"
       : progressPercent >= 40
       ? "health-yellow"
       : "health-red";
 
   const glowColor =
-    progressPercent >= 70
+    isOverspending
+      ? "glow-red"
+      : progressPercent >= 70
       ? "glow-green"
       : progressPercent >= 40
       ? "glow-yellow"
       : "glow-red";
+
+  const monthLabel = new Date().toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
 
   return (
     <div className="min-h-screen bg-background p-4 md:p-6 max-w-5xl mx-auto space-y-5 pb-28 md:pb-6">
@@ -83,36 +131,68 @@ export default function Goals() {
           SAVINGS<span className="text-primary"> QUEST</span>
         </h1>
         <p className="font-mono-game text-xs text-muted-foreground mt-0.5 tracking-widest">
-          SET GOALS · TRACK PROGRESS · WIN
+          {monthLabel.toUpperCase()} · MONTHLY GOALS
         </p>
       </div>
 
-      {goalReached && (
-        <div className="achievement-banner flex items-center gap-3">
-          <span className="text-2xl">🏆</span>
+      {/* Daily Limit Warning */}
+      {dailyLimitExceeded && (
+        <div className="goals-warning-box flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
           <div>
-            <p className="font-orbitron text-sm font-bold text-yellow-400">
-              SAVINGS GOAL REACHED!
+            <p className="font-orbitron text-sm font-bold text-red-400 tracking-widest">
+              ⚠️ DAILY LIMIT EXCEEDED
             </p>
-            <p className="font-mono-game text-xs text-yellow-300/80">
-              You saved {fmt(savings)} — target was {fmt(savingsGoal)}!
+            <p className="font-mono-game text-xs text-red-300/80 mt-0.5">
+              You've spent {fmt(todaySpent)} today — limit is ₹500
             </p>
           </div>
         </div>
       )}
 
+      {/* Goal Achieved Banner */}
+      {goalReached && (
+        <div className="achievement-banner flex items-center gap-3">
+          <span className="text-2xl">🏆</span>
+          <div>
+            <p className="font-orbitron text-sm font-bold text-yellow-400">
+              MONTHLY GOAL REACHED!
+            </p>
+            <p className="font-mono-game text-xs text-yellow-300/80">
+              Saved {fmt(monthlySavings)} this month — target was {fmt(savingsGoal)}!
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Overspending Warning */}
+      {isOverspending && !goalReached && (
+        <div className="goals-danger-box flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
+          <div>
+            <p className="font-orbitron text-sm font-bold text-red-400 tracking-widest">
+              ⚠️ OVERSPENDING
+            </p>
+            <p className="font-mono-game text-xs text-red-300/80 mt-0.5">
+              You've spent {fmt(Math.abs(monthlySavings))} more than you've earned this month.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Monthly Savings Goal Input */}
       <div className="section-card space-y-4">
         <div className="flex items-center gap-2">
           <Target className="w-4 h-4 text-primary" />
           <h2 className="font-orbitron text-sm font-bold tracking-widest">
-            SAVINGS GOAL
+            MONTHLY SAVINGS GOAL
           </h2>
         </div>
         <div className="flex gap-3">
           <input
             type="number"
             className="game-input flex-1"
-            placeholder="Enter target amount (₹)"
+            placeholder="Enter monthly target (₹)"
             value={goalInput}
             onChange={(e) => setGoalInput(e.target.value)}
             onBlur={handleSetGoal}
@@ -126,41 +206,51 @@ export default function Goals() {
             SET
           </button>
         </div>
-        {savingsGoal > 0 && (
-          <div className="flex flex-wrap gap-4">
-            <div>
-              <p className="font-orbitron text-xs text-muted-foreground tracking-widest">
-                TARGET
-              </p>
-              <p className="font-mono-game text-sm text-primary font-bold mt-0.5">
-                {fmt(savingsGoal)}
-              </p>
-            </div>
-            <div>
-              <p className="font-orbitron text-xs text-muted-foreground tracking-widest">
-                SAVED SO FAR
-              </p>
-              <p
-                className={`font-mono-game text-sm font-bold mt-0.5 ${savings >= 0 ? "text-green-400" : "text-red-400"}`}
-              >
-                {savings >= 0 ? "" : "-"}
-                {fmt(savings)}
-              </p>
-            </div>
-            {remaining > 0 && (
-              <div>
-                <p className="font-orbitron text-xs text-muted-foreground tracking-widest">
-                  REMAINING
-                </p>
-                <p className="font-mono-game text-sm text-yellow-400 font-bold mt-0.5">
-                  {fmt(remaining)}
-                </p>
-              </div>
-            )}
+
+        {/* Stats row */}
+        <div className="flex flex-wrap gap-4 pt-1">
+          <div>
+            <p className="font-orbitron text-xs text-muted-foreground tracking-widest">
+              GAINED THIS MONTH
+            </p>
+            <p className="font-mono-game text-sm text-green-400 font-bold mt-0.5">
+              {fmt(monthGained)}
+            </p>
           </div>
-        )}
+          <div>
+            <p className="font-orbitron text-xs text-muted-foreground tracking-widest">
+              LOST THIS MONTH
+            </p>
+            <p className="font-mono-game text-sm text-red-400 font-bold mt-0.5">
+              {fmt(monthLost)}
+            </p>
+          </div>
+          <div>
+            <p className="font-orbitron text-xs text-muted-foreground tracking-widest">
+              NET SAVINGS
+            </p>
+            <p
+              className={`font-mono-game text-sm font-bold mt-0.5 ${
+                monthlySavings >= 0 ? "text-primary" : "text-red-400"
+              }`}
+            >
+              {monthlySavings < 0 ? "-" : ""}{fmt(monthlySavings)}
+            </p>
+          </div>
+          {savingsGoal > 0 && remaining > 0 && (
+            <div>
+              <p className="font-orbitron text-xs text-muted-foreground tracking-widest">
+                REMAINING
+              </p>
+              <p className="font-mono-game text-sm text-yellow-400 font-bold mt-0.5">
+                {fmt(remaining)}
+              </p>
+            </div>
+          )}
+        </div>
       </div>
 
+      {/* Progress Bar — always show if goal set */}
       {savingsGoal > 0 && (
         <div className="section-card space-y-4">
           <div className="flex items-center justify-between">
@@ -170,15 +260,21 @@ export default function Goals() {
                 GOAL PROGRESS
               </h2>
             </div>
-            <span className="font-orbitron text-sm text-primary font-bold">
-              {Math.round(progressPercent)}%
+            <span
+              className={`font-orbitron text-sm font-bold ${
+                isOverspending ? "text-red-400" : "text-primary"
+              }`}
+            >
+              {isOverspending ? "–" : `${Math.round(progressPercent)}%`}
             </span>
           </div>
 
           <div className={`health-bar-track ${glowColor}`}>
             <div
               className={`health-bar-fill ${progressColor}`}
-              style={{ width: `${progressPercent}%` }}
+              style={{
+                width: isOverspending ? "100%" : `${progressPercent}%`,
+              }}
             />
           </div>
 
@@ -197,6 +293,7 @@ export default function Goals() {
         </div>
       )}
 
+      {/* Stats: No Spend Days + Streak */}
       <div className="grid grid-cols-2 gap-3">
         <div className="stat-card green">
           <Calendar className="w-4 h-4 text-green-400/60 mb-2" />
@@ -207,7 +304,7 @@ export default function Goals() {
             {noSpendDays}
           </p>
           <p className="font-mono-game text-xs text-muted-foreground mt-1">
-            {noSpendDays === 1 ? "day" : "days"} at ₹0 spent
+            this month
           </p>
         </div>
 
@@ -225,25 +322,27 @@ export default function Goals() {
         </div>
       </div>
 
-      {noSpendDays >= 7 && (
+      {/* No Spend Day Unlocked badge — show as soon as at least 1 no spend day */}
+      {noSpendDays >= 1 && (
         <div className="achievement-banner flex items-center gap-3">
-          <span className="text-2xl">🌟</span>
+          <span className="text-2xl">🏆</span>
           <div>
             <p className="font-orbitron text-sm font-bold text-yellow-400">
-              NO SPEND HERO
+              NO SPEND DAY UNLOCKED
             </p>
             <p className="font-mono-game text-xs text-yellow-300/80">
-              {noSpendDays} days with zero spending logged!
+              {noSpendDays} {noSpendDays === 1 ? "day" : "days"} this month with zero spending!
             </p>
           </div>
         </div>
       )}
 
-      {noSpendDays >= 3 && noSpendDays < 7 && (
+      {/* Tip toward next milestone */}
+      {noSpendDays === 0 && monthEntries.length > 0 && (
         <div className="goal-tip-box">
           <Trophy className="w-4 h-4 text-yellow-400 shrink-0" />
           <p className="font-mono-game text-xs text-yellow-300/80">
-            {7 - noSpendDays} more no-spend {7 - noSpendDays === 1 ? "day" : "days"} to unlock the No Spend Hero badge!
+            Log a day with no spending to unlock the No Spend Day badge!
           </p>
         </div>
       )}
