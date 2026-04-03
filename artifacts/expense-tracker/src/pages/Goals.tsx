@@ -3,6 +3,7 @@ import { useExpenseStore } from "@/hooks/useExpenseStore";
 import { Target, Flame, Calendar, TrendingUp, AlertTriangle, Trophy } from "lucide-react";
 
 const GOAL_KEY = "expense_tracker_goal";
+const DAILY_LIMIT_KEY = "expense_tracker_daily_limit";
 
 function loadGoal(): number {
   try {
@@ -10,6 +11,14 @@ function loadGoal(): number {
     if (raw) return parseFloat(raw) || 0;
   } catch { /* ignore */ }
   return 0;
+}
+
+function loadDailyLimit(): number {
+  try {
+    const raw = localStorage.getItem(DAILY_LIMIT_KEY);
+    if (raw) return parseFloat(raw) || 500;
+  } catch { /* ignore */ }
+  return 500;
 }
 
 function currentMonthPrefix(): string {
@@ -20,21 +29,41 @@ function todayStr(): string {
   return new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
 }
 
+function isLastDayOfMonth(): boolean {
+  const today = new Date();
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+  return tomorrow.getMonth() !== today.getMonth();
+}
+
 export default function Goals() {
   const { store, streak } = useExpenseStore();
   const [savingsGoal, setSavingsGoalState] = useState<number>(loadGoal);
   const [goalInput, setGoalInput] = useState(
     loadGoal() > 0 ? loadGoal().toString() : ""
   );
+  const [dailyLimit, setDailyLimitState] = useState<number>(loadDailyLimit);
+  const [limitInput, setLimitInput] = useState(loadDailyLimit().toString());
 
   useEffect(() => {
     localStorage.setItem(GOAL_KEY, savingsGoal.toString());
   }, [savingsGoal]);
 
+  useEffect(() => {
+    localStorage.setItem(DAILY_LIMIT_KEY, dailyLimit.toString());
+  }, [dailyLimit]);
+
   function handleSetGoal() {
     const val = parseFloat(goalInput);
     if (!isNaN(val) && val > 0) {
       setSavingsGoalState(val);
+    }
+  }
+
+  function handleSetLimit() {
+    const val = parseFloat(limitInput);
+    if (!isNaN(val) && val > 0) {
+      setDailyLimitState(val);
     }
   }
 
@@ -75,7 +104,7 @@ export default function Goals() {
   const todaySpent = store.entries
     .filter((e) => e.date === today && e.type === "lost")
     .reduce((s, e) => s + e.amount, 0);
-  const dailyLimitExceeded = todaySpent > 500;
+  const dailyLimitExceeded = todaySpent > dailyLimit;
 
   // Goal progress
   const progressPercent =
@@ -84,7 +113,9 @@ export default function Goals() {
       : 0;
   const remaining =
     savingsGoal > 0 ? Math.max(0, savingsGoal - monthlySavings) : 0;
-  const goalReached = savingsGoal > 0 && monthlySavings >= savingsGoal;
+  const lastDay = isLastDayOfMonth();
+  const goalReached = savingsGoal > 0 && monthlySavings >= savingsGoal && lastDay;
+  const goalNotReached = savingsGoal > 0 && monthlySavings < savingsGoal && lastDay;
   const isOverspending = monthlySavings < 0;
 
   function fmt(n: number) {
@@ -146,13 +177,13 @@ export default function Goals() {
               ⚠️ DAILY LIMIT EXCEEDED
             </p>
             <p className="font-mono-game text-xs text-red-300/80 mt-0.5">
-              You've spent {fmt(todaySpent)} today — limit is ₹500
+              You've spent {fmt(todaySpent)} today — your limit is {fmt(dailyLimit)}
             </p>
           </div>
         </div>
       )}
 
-      {/* Goal Achieved Banner */}
+      {/* Month-end: Goal Reached */}
       {goalReached && (
         <div className="achievement-banner flex items-center gap-3">
           <span className="text-2xl">🏆</span>
@@ -162,6 +193,21 @@ export default function Goals() {
             </p>
             <p className="font-mono-game text-xs text-yellow-300/80">
               Saved {fmt(monthlySavings)} this month — target was {fmt(savingsGoal)}!
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Month-end: Goal Not Reached */}
+      {goalNotReached && (
+        <div className="goals-danger-box flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
+          <div>
+            <p className="font-orbitron text-sm font-bold text-red-400 tracking-widest">
+              MONTHLY GOAL NOT REACHED
+            </p>
+            <p className="font-mono-game text-xs text-red-300/80 mt-0.5">
+              Saved {fmt(monthlySavings)} — fell short of {fmt(savingsGoal)} by {fmt(remaining)}
             </p>
           </div>
         </div>
@@ -250,6 +296,42 @@ export default function Goals() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Daily Spending Limit Input */}
+      <div className="section-card space-y-4">
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-red-400" />
+          <h2 className="font-orbitron text-sm font-bold tracking-widest">
+            DAILY SPENDING LIMIT
+          </h2>
+        </div>
+        <div className="flex gap-3">
+          <input
+            type="number"
+            className="game-input flex-1"
+            placeholder="Enter daily limit (₹)"
+            value={limitInput}
+            onChange={(e) => setLimitInput(e.target.value)}
+            onBlur={handleSetLimit}
+            onKeyDown={(e) => e.key === "Enter" && handleSetLimit()}
+            min="0"
+          />
+          <button
+            className="btn-game btn-danger-game px-6 shrink-0"
+            onClick={handleSetLimit}
+          >
+            SET
+          </button>
+        </div>
+        <p className="font-mono-game text-xs text-muted-foreground">
+          Current limit: <span className="text-red-400 font-bold">{fmt(dailyLimit)}</span> / day
+          {dailyLimitExceeded
+            ? <span className="text-red-400"> · ⚠️ Exceeded today ({fmt(todaySpent)} spent)</span>
+            : todaySpent > 0
+            ? <span className="text-green-400"> · ✓ On track today ({fmt(todaySpent)} spent)</span>
+            : null}
+        </p>
       </div>
 
       {/* Progress Bar — always show if goal set */}
