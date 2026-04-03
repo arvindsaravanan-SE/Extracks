@@ -197,7 +197,7 @@ export default function Analytics() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-6 max-w-5xl mx-auto space-y-5">
+    <div className="min-h-screen bg-background p-4 md:p-6 max-w-5xl mx-auto space-y-5 pb-28 md:pb-6">
       {/* Header */}
       <div className="flex items-center gap-3 pt-2">
         <BarChart3 className="w-6 h-6 text-red-400" />

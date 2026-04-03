@@ -643,3 +643,125 @@ tr:hover .delete-btn {
     opacity: 1;
   }
 }
+
+/* ── Health Bar Hit Animation ─────────────────────────────── */
+@keyframes health-bar-shake {
+  0%, 100% { transform: translateX(0); }
+  15%       { transform: translateX(-5px); }
+  30%       { transform: translateX(5px); }
+  45%       { transform: translateX(-4px); }
+  60%       { transform: translateX(4px); }
+  75%       { transform: translateX(-2px); }
+  90%       { transform: translateX(2px); }
+}
+
+@keyframes health-flash {
+  0%   { filter: brightness(1); }
+  20%  { filter: brightness(2.2) saturate(2); }
+  50%  { filter: brightness(1.2); }
+  100% { filter: brightness(1); }
+}
+
+.health-bar-track.hit {
+  animation: health-bar-shake 0.55s ease;
+  box-shadow: 0 0 24px hsl(0 84% 60% / 0.7) !important;
+}
+
+.health-bar-fill.hit {
+  animation: health-flash 0.55s ease;
+}
+
+/* ── Bottom Navigation (mobile) ───────────────────────────── */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: hsl(220 14% 9%);
+  border-top: 1px solid hsl(217 19% 22%);
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (min-width: 768px) {
+  .bottom-nav {
+    display: none;
+  }
+}
+
+.bottom-nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 4px;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: hsl(215 20% 42%);
+  transition: color 0.2s ease, background 0.2s ease;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  min-height: 60px;
+  position: relative;
+}
+
+.bottom-nav-item.active {
+  color: hsl(142 71% 50%);
+}
+
+.bottom-nav-item.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 2px;
+  background: hsl(142 71% 45%);
+  border-radius: 0 0 4px 4px;
+  box-shadow: 0 0 8px hsl(142 71% 45% / 0.6);
+}
+
+.bottom-nav-item:not(.active):active {
+  background: hsl(220 14% 14%);
+  color: hsl(215 20% 65%);
+}
+
+/* Toast: lift above bottom nav on mobile */
+@media (max-width: 767px) {
+  .toast-container {
+    bottom: 80px !important;
+    right: 12px;
+  }
+
+  .message-toast {
+    bottom: auto;
+    right: auto;
+    left: auto;
+    position: relative;
+  }
+}
+
+/* ── Goals page ───────────────────────────────────────────── */
+.goal-motivation-box {
+  background: hsl(142 71% 45% / 0.08);
+  border: 1px solid hsl(142 71% 45% / 0.25);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+
+.goal-tip-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: hsl(43 96% 56% / 0.08);
+  border: 1px solid hsl(43 96% 56% / 0.25);
+  border-radius: 8px;
+  padding: 12px 16px;
+}

@@ -2,6 +2,21 @@ import { useState, useRef, useEffect } from "react";
 import { useExpenseStore } from "@/hooks/useExpenseStore";
 import { Trash2, Shield, Flame, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 
+function useHealthHit(healthPercent: number) {
+  const prevRef = useRef(healthPercent);
+  const [hit, setHit] = useState(false);
+  useEffect(() => {
+    if (healthPercent < prevRef.current) {
+      setHit(true);
+      const t = setTimeout(() => setHit(false), 600);
+      prevRef.current = healthPercent;
+      return () => clearTimeout(t);
+    }
+    prevRef.current = healthPercent;
+  }, [healthPercent]);
+  return hit;
+}
+
 interface ToastMsg {
   id: string;
   type: "damage" | "reward";
@@ -39,6 +54,7 @@ export default function Tracker() {
     );
   }, [store.startingMoney]);
 
+  const healthHit = useHealthHit(healthPercent);
   const isDebt = currentBalance < 0;
 
   const healthBarColor =
@@ -105,7 +121,7 @@ export default function Tracker() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-6 max-w-5xl mx-auto space-y-5">
+    <div className="min-h-screen bg-background p-4 md:p-6 max-w-5xl mx-auto space-y-5 pb-28 md:pb-6">
       <div className="scan-line" />
 
       {/* Header */}
@@ -238,10 +254,10 @@ export default function Tracker() {
             </span>
           )}
         </div>
-        <div className={`health-bar-track ${healthGlow}`}>
+        <div className={`health-bar-track ${healthGlow}${healthHit ? " hit" : ""}`}>
           <div
             data-testid="health-bar"
-            className={`health-bar-fill ${healthBarColor}`}
+            className={`health-bar-fill ${healthBarColor}${healthHit ? " hit" : ""}`}
             style={{ width: `${Math.min(100, Math.max(0, healthPercent))}%` }}
           />
         </div>
@@ -445,7 +461,7 @@ export default function Tracker() {
       </div>
 
       {/* Toast messages */}
-      <div className="fixed bottom-6 right-6 space-y-2 z-50">
+      <div className="fixed bottom-6 right-6 space-y-2 z-50 toast-container">
         {toasts.map((t) => (
           <div
             key={t.id}
