@@ -46,10 +46,12 @@ export default function Goals() {
     e.date.startsWith(monthPrefix)
   );
 
-  // Monthly savings = total gained this month - total lost this month
-  const monthGained = monthEntries
-    .filter((e) => e.type === "gained")
-    .reduce((s, e) => s + e.amount, 0);
+  // Monthly savings = starting money + total gained this month - total lost this month
+  const monthGained =
+    store.startingMoney +
+    monthEntries
+      .filter((e) => e.type === "gained")
+      .reduce((s, e) => s + e.amount, 0);
   const monthLost = monthEntries
     .filter((e) => e.type === "lost")
     .reduce((s, e) => s + e.amount, 0);
