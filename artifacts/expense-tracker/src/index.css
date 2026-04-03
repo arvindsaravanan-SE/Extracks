@@ -277,8 +277,8 @@
 
 .message-toast {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: 16px;
+  right: 16px;
   z-index: 1000;
   padding: 12px 20px;
   border-radius: 8px;
@@ -287,7 +287,8 @@
   font-weight: 600;
   border: 1px solid;
   animation: slideInRight 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
-  max-width: 320px;
+  max-width: calc(100vw - 32px);
+  word-break: break-word;
 }
 
 .message-toast.damage {
@@ -331,13 +332,14 @@
   font-size: 13px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  padding: 10px 20px;
+  padding: 12px 20px;
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.2s ease;
   border: 1px solid;
   position: relative;
   overflow: hidden;
+  min-height: 44px;
 }
 
 .btn-game::after {
@@ -406,6 +408,10 @@
   cursor: pointer;
   transition: all 0.2s ease;
   border: 1px solid transparent;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .nav-tab.active {
@@ -459,13 +465,15 @@
   background: hsl(220 14% 13%);
   border: 1px solid hsl(217 19% 22%);
   border-radius: 6px;
-  padding: 10px 14px;
+  padding: 12px 14px;
   color: hsl(210 40% 95%);
   font-family: 'Share Tech Mono', monospace;
   font-size: 14px;
   width: 100%;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
   outline: none;
+  min-height: 44px;
+  box-sizing: border-box;
 }
 
 .game-input:focus {
@@ -555,4 +563,83 @@
 
 tr:hover .delete-btn {
   opacity: 1;
+}
+
+/* ── Mobile Responsive ─────────────────────────────────────── */
+@media (max-width: 600px) {
+  /* Inputs & buttons: larger touch targets */
+  .game-input {
+    font-size: 16px; /* prevent iOS zoom on focus */
+    padding: 13px 14px;
+  }
+
+  .btn-game {
+    padding: 14px 16px;
+    font-size: 12px;
+    min-height: 48px;
+  }
+
+  /* Nav tabs */
+  .nav-tab {
+    padding: 8px 14px;
+    font-size: 11px;
+  }
+
+  /* Analytics tabs */
+  .analytics-tab {
+    padding: 7px 12px;
+    font-size: 10px;
+  }
+
+  /* Stat cards: tighter padding */
+  .stat-card {
+    padding: 12px;
+  }
+
+  /* Section cards */
+  .section-card {
+    padding: 14px;
+  }
+
+  /* Health bar legend: wrap items */
+  .health-legend {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* Table: always show delete button on mobile (no hover) */
+  .delete-btn {
+    opacity: 1;
+  }
+
+  /* Table cells: tighter on mobile */
+  .table-cell-mobile {
+    padding: 8px 6px;
+    font-size: 11px;
+  }
+
+  /* Toast: left-right inset on mobile */
+  .message-toast {
+    left: 16px;
+    right: 16px;
+    bottom: 12px;
+    max-width: none;
+  }
+
+  /* Header title: smaller on mobile */
+  .header-title {
+    font-size: 18px;
+  }
+
+  /* Debt banner: compact */
+  .debt-mode-banner {
+    padding: 7px 10px;
+  }
+}
+
+@media (hover: none) {
+  /* Touch devices: always show delete button */
+  .delete-btn {
+    opacity: 1;
+  }
 }

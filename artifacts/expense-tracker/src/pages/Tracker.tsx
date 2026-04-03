@@ -110,25 +110,23 @@ export default function Tracker() {
       <div className="scan-line" />
 
       {/* Header */}
-      <div className="flex items-center justify-between pt-2">
-        <div>
-          <h1 className="font-orbitron text-2xl font-black text-white tracking-wider">
+      <div className="flex flex-wrap items-start justify-between gap-2 pt-2">
+        <div className="min-w-0">
+          <h1 className="header-title font-orbitron text-2xl font-black text-white tracking-wider">
             EXPENSE<span className="text-primary"> QUEST</span>
           </h1>
           <p className="font-mono-game text-xs text-muted-foreground mt-0.5 tracking-widest">
             MONEY HEALTH TRACKER v1.0
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          {streak > 0 && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-orange-500/30 bg-orange-500/10">
-              <Flame className="w-4 h-4 text-orange-400" />
-              <span className="font-orbitron text-xs font-bold text-orange-400">
-                {streak} DAY STREAK
-              </span>
-            </div>
-          )}
-        </div>
+        {streak > 0 && (
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-orange-500/30 bg-orange-500/10 shrink-0">
+            <Flame className="w-4 h-4 text-orange-400" />
+            <span className="font-orbitron text-xs font-bold text-orange-400 whitespace-nowrap">
+              {streak}D STREAK
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Achievement Banner */}
@@ -149,7 +147,7 @@ export default function Tracker() {
       {/* Dashboard Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {/* Starting Money */}
-        <div className="stat-card blue col-span-2 md:col-span-1">
+        <div className="stat-card blue md:col-span-1">
           <div className="corner-decoration corner-tl" />
           <div className="corner-decoration corner-tr" />
           <div className="corner-decoration corner-bl" />
@@ -248,18 +246,18 @@ export default function Tracker() {
             style={{ width: `${Math.min(100, Math.max(0, healthPercent))}%` }}
           />
         </div>
-        <div className="flex justify-between">
+        <div className="flex flex-wrap justify-between items-center gap-2">
           <span className="font-mono-game text-xs text-muted-foreground">
             0%
           </span>
-          <div className="flex gap-4">
-            <span className="font-mono-game text-xs text-red-400/70">
+          <div className="health-legend flex gap-3">
+            <span className="font-mono-game text-xs text-red-400/70 whitespace-nowrap">
               &lt;30% Danger
             </span>
-            <span className="font-mono-game text-xs text-yellow-400/70">
+            <span className="font-mono-game text-xs text-yellow-400/70 whitespace-nowrap">
               30-70% Caution
             </span>
-            <span className="font-mono-game text-xs text-green-400/70">
+            <span className="font-mono-game text-xs text-green-400/70 whitespace-nowrap">
               &gt;70% Safe
             </span>
           </div>
@@ -376,15 +374,15 @@ export default function Tracker() {
             </p>
           </div>
         ) : (
-          <div ref={tableRef} className="overflow-auto max-h-80">
-            <table className="w-full text-sm">
+          <div ref={tableRef} className="overflow-x-auto overflow-y-auto max-h-80 -mx-1">
+            <table className="text-sm" style={{ minWidth: "480px", width: "100%" }}>
               <thead>
                 <tr className="border-b border-border">
                   {["Date", "XP", "Lost", "Gained", "Balance", ""].map(
                     (h) => (
                       <th
                         key={h}
-                        className="font-orbitron text-xs text-muted-foreground tracking-widest py-2 px-3 text-left"
+                        className="font-orbitron text-xs text-muted-foreground tracking-widest py-2 px-2 md:px-3 text-left whitespace-nowrap"
                       >
                         {h}
                       </th>
@@ -393,7 +391,7 @@ export default function Tracker() {
                 </tr>
               </thead>
               <tbody>
-                {store.entries.map((entry, idx) => (
+                {store.entries.map((entry) => (
                   <tr
                     key={entry.id}
                     data-testid={`row-entry-${entry.id}`}
@@ -403,11 +401,11 @@ export default function Tracker() {
                         : "table-row-gained"
                     }`}
                   >
-                    <td className="font-mono-game text-xs text-muted-foreground py-2.5 px-3">
+                    <td className="table-cell-mobile font-mono-game text-xs text-muted-foreground py-2.5 px-2 md:px-3 whitespace-nowrap">
                       {entry.date}
                     </td>
                     <td
-                      className={`font-mono-game text-sm py-2.5 px-3 font-medium ${
+                      className={`table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 font-medium max-w-[120px] truncate ${
                         entry.type === "lost"
                           ? "text-red-400"
                           : "text-green-400"
@@ -415,21 +413,21 @@ export default function Tracker() {
                     >
                       {entry.xp}
                     </td>
-                    <td className="font-mono-game text-sm py-2.5 px-3 text-red-400">
+                    <td className="table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 text-red-400 whitespace-nowrap">
                       {entry.type === "lost" ? fmt(entry.amount) : ""}
                     </td>
-                    <td className="font-mono-game text-sm py-2.5 px-3 text-green-400">
+                    <td className="table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 text-green-400 whitespace-nowrap">
                       {entry.type === "gained" ? fmt(entry.amount) : ""}
                     </td>
                     <td
-                      className={`font-mono-game text-sm py-2.5 px-3 font-bold ${
+                      className={`table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 font-bold whitespace-nowrap ${
                         entry.balance < 0 ? "text-red-400" : "text-white"
                       }`}
                     >
                       {entry.balance < 0 ? "-" : ""}
                       {fmt(entry.balance)}
                     </td>
-                    <td className="py-2.5 px-3">
+                    <td className="py-2.5 px-2 md:px-3">
                       <button
                         data-testid={`btn-delete-${entry.id}`}
                         className="delete-btn text-muted-foreground hover:text-red-400 transition-colors"

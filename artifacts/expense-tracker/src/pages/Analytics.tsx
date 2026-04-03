@@ -211,7 +211,7 @@ export default function Analytics() {
       </div>
 
       {/* Summary Stats */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="stat-card red">
           <p className="font-orbitron text-xs text-muted-foreground tracking-widest">
             TOTAL DAMAGE
@@ -240,7 +240,7 @@ export default function Analytics() {
 
       {/* Tabs */}
       <div className="section-card space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-orbitron text-sm font-bold tracking-widest text-muted-foreground">
             SPENDING BREAKDOWN
           </h2>
@@ -259,7 +259,7 @@ export default function Analytics() {
         </div>
 
         {data.length === 0 ? (
-          <div className="text-center py-16">
+          <div className="text-center py-12">
             <BarChart3 className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-20" />
             <p className="font-orbitron text-sm tracking-widest text-muted-foreground opacity-50">
               NO EXPENSE DATA YET
@@ -269,7 +269,7 @@ export default function Analytics() {
             </p>
           </div>
         ) : (
-          <div className="relative" style={{ height: "320px" }}>
+          <div className="relative" style={{ height: "clamp(200px, 40vw, 320px)" }}>
             <canvas ref={canvasRef} />
           </div>
         )}
@@ -281,17 +281,17 @@ export default function Analytics() {
           <h2 className="font-orbitron text-sm font-bold tracking-widest text-muted-foreground">
             DATA TABLE
           </h2>
-          <div className="overflow-auto max-h-64">
-            <table className="w-full text-sm">
+          <div className="overflow-x-auto overflow-y-auto max-h-64">
+            <table className="text-sm" style={{ minWidth: "280px", width: "100%" }}>
               <thead>
                 <tr className="border-b border-border">
-                  <th className="font-orbitron text-xs text-muted-foreground tracking-widest py-2 px-3 text-left">
+                  <th className="font-orbitron text-xs text-muted-foreground tracking-widest py-2 px-2 md:px-3 text-left whitespace-nowrap">
                     {tab === "daily" ? "DATE" : tab === "weekly" ? "WEEK" : "MONTH"}
                   </th>
-                  <th className="font-orbitron text-xs text-muted-foreground tracking-widest py-2 px-3 text-right">
+                  <th className="font-orbitron text-xs text-muted-foreground tracking-widest py-2 px-2 md:px-3 text-right whitespace-nowrap">
                     SPENT
                   </th>
-                  <th className="font-orbitron text-xs text-muted-foreground tracking-widest py-2 px-3 text-right">
+                  <th className="font-orbitron text-xs text-muted-foreground tracking-widest py-2 px-2 md:px-3 text-right whitespace-nowrap">
                     VS AVG
                   </th>
                 </tr>
@@ -305,13 +305,13 @@ export default function Analytics() {
                       data-testid={`analytics-row-${idx}`}
                       className="border-b border-border/30 hover:bg-white/[0.02] transition-colors"
                     >
-                      <td className="font-mono-game text-sm text-muted-foreground py-2.5 px-3">
+                      <td className="font-mono-game text-xs md:text-sm text-muted-foreground py-2.5 px-2 md:px-3 whitespace-nowrap">
                         {formatLabel(d.label, tab)}
                       </td>
-                      <td className="font-mono-game text-sm text-red-400 py-2.5 px-3 text-right font-bold">
+                      <td className="font-mono-game text-xs md:text-sm text-red-400 py-2.5 px-2 md:px-3 text-right font-bold whitespace-nowrap">
                         {fmt(d.value)}
                       </td>
-                      <td className={`font-mono-game text-xs py-2.5 px-3 text-right ${vsAvg > 0 ? "text-red-400" : "text-green-400"}`}>
+                      <td className={`font-mono-game text-xs py-2.5 px-2 md:px-3 text-right whitespace-nowrap ${vsAvg > 0 ? "text-red-400" : "text-green-400"}`}>
                         {vsAvg > 0 ? "+" : ""}{vsAvg.toFixed(0)}%
                       </td>
                     </tr>
