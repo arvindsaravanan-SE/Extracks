@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useExpenseStore } from "@/hooks/useExpenseStore";
-import { Target, Flame, Calendar, TrendingUp, AlertTriangle, Trophy } from "lucide-react";
+import { Target, Flame, Calendar, TrendingUp, AlertTriangle, Trophy, ChevronDown, ChevronUp } from "lucide-react";
 
 const GOAL_KEY = "expense_tracker_goal";
 const DAILY_LIMIT_KEY = "expense_tracker_daily_limit";
@@ -37,13 +37,15 @@ function isLastDayOfMonth(): boolean {
 }
 
 export default function Goals() {
-  const { store, streak } = useExpenseStore();
+  const { store } = useExpenseStore();
   const [savingsGoal, setSavingsGoalState] = useState<number>(loadGoal);
   const [goalInput, setGoalInput] = useState(
     loadGoal() > 0 ? loadGoal().toString() : ""
   );
   const [dailyLimit, setDailyLimitState] = useState<number>(loadDailyLimit);
   const [limitInput, setLimitInput] = useState(loadDailyLimit().toString());
+  const [showNoSpendDates, setShowNoSpendDates] = useState(false);
+  const [showStreakDates, setShowStreakDates] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(GOAL_KEY, savingsGoal.toString());
@@ -86,7 +88,7 @@ export default function Goals() {
     .reduce((s, e) => s + e.amount, 0);
   const monthlySavings = monthGained - monthLost;
 
-  // No Spend Days: days in current month where total lost = 0
+  // Build daily spend map for current month
   const dailySpendMap: Record<string, number> = {};
   for (const e of monthEntries) {
     if (e.type === "lost") {
@@ -94,11 +96,41 @@ export default function Goals() {
     }
   }
 
-  // All distinct days that appear in current month entries
-  const monthDays = [...new Set(monthEntries.map((e) => e.date))];
-  const noSpendDays = monthDays.filter(
-    (d) => (dailySpendMap[d] || 0) === 0
-  ).length;
+  // No Spend Days: generate EVERY date from the first entry in this month to
+  // today (inclusive). Any day with zero spending — including skip days — counts.
+  function allDatesInRange(from: string, to: string): string[] {
+    const result: string[] = [];
+    const d = new Date(from + "T00:00:00");
+    const end = new Date(to + "T00:00:00");
+    while (d <= end) {
+      result.push(d.toISOString().slice(0, 10));
+      d.setDate(d.getDate() + 1);
+    }
+    return result;
+  }
+
+  const noSpendDatesList: string[] = (() => {
+    if (monthEntries.length === 0) return [];
+    // Earliest date in current month's entries
+    const firstDate = [...monthEntries].sort((a, b) => a.date.localeCompare(b.date))[0].date;
+    const range = allDatesInRange(firstDate, today).filter(d => d.startsWith(monthPrefix));
+    return range.filter(d => (dailySpendMap[d] || 0) === 0);
+  })();
+  const noSpendDays = noSpendDatesList.length;
+
+  // Streak dates: days this month under the user's daily limit
+  const streakDatesList: string[] = (() => {
+    if (monthEntries.length === 0) return [];
+    const firstDate = [...monthEntries].sort((a, b) => a.date.localeCompare(b.date))[0].date;
+    const range = allDatesInRange(firstDate, today).filter(d => d.startsWith(monthPrefix));
+    return range.filter(d => (dailySpendMap[d] || 0) <= dailyLimit);
+  })();
+
+  function formatDateLabel(d: string): string {
+    return new Date(d + "T00:00:00").toLocaleDateString("en-IN", {
+      weekday: "short", day: "numeric", month: "short",
+    });
+  }
 
   // Today's total spent
   const todaySpent = store.entries
@@ -379,7 +411,12 @@ export default function Goals() {
 
       {/* Stats: No Spend Days + Streak */}
       <div className="grid grid-cols-2 gap-3">
-        <div className="stat-card green">
+        {/* No Spend Days card */}
+        <div
+          className="stat-card green cursor-pointer select-none"
+          onClick={() => noSpendDays > 0 && setShowNoSpendDates((v) => !v)}
+          title={noSpendDays > 0 ? "Click to see dates" : undefined}
+        >
           <Calendar className="w-4 h-4 text-green-400/60 mb-2" />
           <p className="font-orbitron text-xs text-muted-foreground tracking-widest">
             NO SPEND DAYS
@@ -390,21 +427,97 @@ export default function Goals() {
           <p className="font-mono-game text-xs text-muted-foreground mt-1">
             this month
           </p>
+          {noSpendDays > 0 && (
+            <div className="flex items-center gap-1 mt-2 text-green-400/60">
+              {showNoSpendDates
+                ? <ChevronUp className="w-3 h-3" />
+                : <ChevronDown className="w-3 h-3" />}
+              <span className="font-mono-game text-[10px]">
+                {showNoSpendDates ? "hide" : "view dates"}
+              </span>
+            </div>
+          )}
         </div>
 
-        <div className="stat-card yellow">
+        {/* Daily Streak card */}
+        <div
+          className="stat-card yellow cursor-pointer select-none"
+          onClick={() => streakDatesList.length > 0 && setShowStreakDates((v) => !v)}
+          title={streakDatesList.length > 0 ? "Click to see dates" : undefined}
+        >
           <Flame className="w-4 h-4 text-orange-400/60 mb-2" />
           <p className="font-orbitron text-xs text-muted-foreground tracking-widest">
             DAILY STREAK
           </p>
           <p className="font-orbitron text-3xl font-black text-orange-400 mt-1">
-            {streak}
+            {streakDatesList.length}
           </p>
           <p className="font-mono-game text-xs text-muted-foreground mt-1">
-            days under ₹500
+            under {fmt(dailyLimit)}/day
           </p>
+          {streakDatesList.length > 0 && (
+            <div className="flex items-center gap-1 mt-2 text-orange-400/60">
+              {showStreakDates
+                ? <ChevronUp className="w-3 h-3" />
+                : <ChevronDown className="w-3 h-3" />}
+              <span className="font-mono-game text-[10px]">
+                {showStreakDates ? "hide" : "view dates"}
+              </span>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* No Spend Dates expanded list */}
+      {showNoSpendDates && noSpendDatesList.length > 0 && (
+        <div className="section-card space-y-3">
+          <div className="flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-green-400" />
+            <h3 className="font-orbitron text-xs font-bold tracking-widest text-green-400">
+              NO SPEND DAYS THIS MONTH
+            </h3>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {noSpendDatesList.map((d) => (
+              <span
+                key={d}
+                className="date-pill green font-mono-game text-xs"
+              >
+                {formatDateLabel(d)}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Streak Dates expanded list */}
+      {showStreakDates && streakDatesList.length > 0 && (
+        <div className="section-card space-y-3">
+          <div className="flex items-center gap-2">
+            <Flame className="w-4 h-4 text-orange-400" />
+            <h3 className="font-orbitron text-xs font-bold tracking-widest text-orange-400">
+              DAYS UNDER {fmt(dailyLimit)} LIMIT
+            </h3>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {streakDatesList.map((d) => {
+              const spent = dailySpendMap[d] || 0;
+              return (
+                <span
+                  key={d}
+                  className="date-pill yellow font-mono-game text-xs"
+                  title={spent === 0 ? "No spend" : `Spent ${fmt(spent)}`}
+                >
+                  {formatDateLabel(d)}
+                  {spent > 0 && (
+                    <span className="opacity-60 ml-1">({fmt(spent)})</span>
+                  )}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* No Spend Day Unlocked badge — show as soon as at least 1 no spend day */}
       {noSpendDays >= 1 && (
