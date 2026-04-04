@@ -79,6 +79,19 @@ export function useExpenseStore() {
     });
   }, []);
 
+  const updateEntry = useCallback(
+    (id: string, fields: Pick<Entry, "date" | "xp" | "amount" | "type">) => {
+      setStore((prev) => {
+        const updated = prev.entries.map((e) =>
+          e.id === id ? { ...e, ...fields } : e
+        );
+        const recalculated = recalcEntries(updated, prev.startingMoney);
+        return { ...prev, entries: recalculated };
+      });
+    },
+    []
+  );
+
   const clearAll = useCallback(() => {
     setStore({ startingMoney: 0, entries: [] });
   }, []);
@@ -120,6 +133,7 @@ export function useExpenseStore() {
     setStartingMoney,
     addEntry,
     deleteEntry,
+    updateEntry,
     clearAll,
   };
 }

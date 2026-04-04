@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useExpenseStore } from "@/hooks/useExpenseStore";
-import { Trash2, Shield, Flame, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { Trash2, Shield, Flame, TrendingDown, TrendingUp, Wallet, Pencil, Check, X } from "lucide-react";
 
 function useHealthHit(healthPercent: number) {
   const prevRef = useRef(healthPercent);
@@ -35,6 +35,7 @@ export default function Tracker() {
     setStartingMoney,
     addEntry,
     deleteEntry,
+    updateEntry,
   } = useExpenseStore();
 
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
@@ -47,6 +48,38 @@ export default function Tracker() {
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
   const [errors, setErrors] = useState<{ xp?: string; amount?: string }>({});
   const tableRef = useRef<HTMLDivElement>(null);
+
+  // Inline edit state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDate, setEditDate] = useState("");
+  const [editXp, setEditXp] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editType, setEditType] = useState<"lost" | "gained">("lost");
+
+  function handleEditStart(entry: (typeof store.entries)[0]) {
+    setEditingId(entry.id);
+    setEditDate(entry.date);
+    setEditXp(entry.xp);
+    setEditAmount(entry.amount.toString());
+    setEditType(entry.type);
+  }
+
+  function handleEditSave() {
+    if (!editingId) return;
+    const amt = parseFloat(editAmount);
+    if (!editXp.trim() || isNaN(amt) || amt <= 0) return;
+    updateEntry(editingId, {
+      date: editDate,
+      xp: editXp.trim(),
+      amount: amt,
+      type: editType,
+    });
+    setEditingId(null);
+  }
+
+  function handleEditCancel() {
+    setEditingId(null);
+  }
 
   useEffect(() => {
     setStartMoneyInput(
@@ -406,54 +439,137 @@ export default function Tracker() {
                 </tr>
               </thead>
               <tbody>
-                {store.entries.map((entry) => (
-                  <tr
-                    key={entry.id}
-                    data-testid={`row-entry-${entry.id}`}
-                    className={`border-b border-border/30 transition-colors ${
-                      entry.type === "lost"
-                        ? "table-row-lost"
-                        : "table-row-gained"
-                    }`}
-                  >
-                    <td className="table-cell-mobile font-mono-game text-xs text-muted-foreground py-2.5 px-2 md:px-3 whitespace-nowrap">
-                      {entry.date}
-                    </td>
-                    <td
-                      className={`table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 font-medium max-w-[120px] truncate ${
+                {store.entries.map((entry) =>
+                  editingId === entry.id ? (
+                    // ── Editing row ──────────────────────────────────────
+                    <tr
+                      key={entry.id}
+                      className="border-b border-border/30 bg-primary/5"
+                    >
+                      <td className="py-1.5 px-2 md:px-3">
+                        <input
+                          type="date"
+                          className="game-input-inline"
+                          value={editDate}
+                          onChange={(e) => setEditDate(e.target.value)}
+                        />
+                      </td>
+                      <td className="py-1.5 px-2 md:px-3">
+                        <input
+                          type="text"
+                          className="game-input-inline"
+                          value={editXp}
+                          onChange={(e) => setEditXp(e.target.value)}
+                          onKeyDown={(e) => e.key === "Enter" && handleEditSave()}
+                          placeholder="Description"
+                        />
+                      </td>
+                      <td colSpan={2} className="py-1.5 px-2 md:px-3">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            className="game-input-inline w-24"
+                            value={editAmount}
+                            onChange={(e) => setEditAmount(e.target.value)}
+                            onKeyDown={(e) => e.key === "Enter" && handleEditSave()}
+                            min="0"
+                            placeholder="Amount"
+                          />
+                          <button
+                            className={`edit-type-btn ${editType === "lost" ? "active-lost" : ""}`}
+                            onClick={() => setEditType("lost")}
+                          >
+                            L
+                          </button>
+                          <button
+                            className={`edit-type-btn ${editType === "gained" ? "active-gained" : ""}`}
+                            onClick={() => setEditType("gained")}
+                          >
+                            G
+                          </button>
+                        </div>
+                      </td>
+                      <td className="py-1.5 px-2 md:px-3 font-mono-game text-xs text-muted-foreground whitespace-nowrap">
+                        —
+                      </td>
+                      <td className="py-1.5 px-2 md:px-3">
+                        <div className="flex items-center gap-2">
+                          <button
+                            className="text-green-400 hover:text-green-300 transition-colors"
+                            onClick={handleEditSave}
+                            title="Save"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            className="text-muted-foreground hover:text-red-400 transition-colors"
+                            onClick={handleEditCancel}
+                            title="Cancel"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    // ── Normal row ───────────────────────────────────────
+                    <tr
+                      key={entry.id}
+                      data-testid={`row-entry-${entry.id}`}
+                      className={`border-b border-border/30 transition-colors ${
                         entry.type === "lost"
-                          ? "text-red-400"
-                          : "text-green-400"
+                          ? "table-row-lost"
+                          : "table-row-gained"
                       }`}
                     >
-                      {entry.xp}
-                    </td>
-                    <td className="table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 text-red-400 whitespace-nowrap">
-                      {entry.type === "lost" ? fmt(entry.amount) : ""}
-                    </td>
-                    <td className="table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 text-green-400 whitespace-nowrap">
-                      {entry.type === "gained" ? fmt(entry.amount) : ""}
-                    </td>
-                    <td
-                      className={`table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 font-bold whitespace-nowrap ${
-                        entry.balance < 0 ? "text-red-400" : "text-white"
-                      }`}
-                    >
-                      {entry.balance < 0 ? "-" : ""}
-                      {fmt(entry.balance)}
-                    </td>
-                    <td className="py-2.5 px-2 md:px-3">
-                      <button
-                        data-testid={`btn-delete-${entry.id}`}
-                        className="delete-btn text-muted-foreground hover:text-red-400 transition-colors"
-                        onClick={() => deleteEntry(entry.id)}
-                        title="Delete entry"
+                      <td className="table-cell-mobile font-mono-game text-xs text-muted-foreground py-2.5 px-2 md:px-3 whitespace-nowrap">
+                        {entry.date}
+                      </td>
+                      <td
+                        className={`table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 font-medium max-w-[120px] truncate ${
+                          entry.type === "lost"
+                            ? "text-red-400"
+                            : "text-green-400"
+                        }`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                        {entry.xp}
+                      </td>
+                      <td className="table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 text-red-400 whitespace-nowrap">
+                        {entry.type === "lost" ? fmt(entry.amount) : ""}
+                      </td>
+                      <td className="table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 text-green-400 whitespace-nowrap">
+                        {entry.type === "gained" ? fmt(entry.amount) : ""}
+                      </td>
+                      <td
+                        className={`table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 font-bold whitespace-nowrap ${
+                          entry.balance < 0 ? "text-red-400" : "text-white"
+                        }`}
+                      >
+                        {entry.balance < 0 ? "-" : ""}
+                        {fmt(entry.balance)}
+                      </td>
+                      <td className="py-2.5 px-2 md:px-3">
+                        <div className="flex items-center gap-2">
+                          <button
+                            className="delete-btn text-muted-foreground hover:text-primary transition-colors"
+                            onClick={() => handleEditStart(entry)}
+                            title="Edit entry"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            data-testid={`btn-delete-${entry.id}`}
+                            className="delete-btn text-muted-foreground hover:text-red-400 transition-colors"
+                            onClick={() => deleteEntry(entry.id)}
+                            title="Delete entry"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                )}
               </tbody>
             </table>
           </div>
