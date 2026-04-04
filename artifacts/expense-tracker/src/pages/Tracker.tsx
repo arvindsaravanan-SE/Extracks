@@ -48,6 +48,7 @@ export default function Tracker() {
   const [toasts, setToasts] = useState<ToastMsg[]>([]);
   const [errors, setErrors] = useState<{ xp?: string; amount?: string }>({});
   const tableRef = useRef<HTMLDivElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
 
   // Inline edit state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -145,6 +146,7 @@ export default function Tracker() {
     setErrors({});
 
     setTimeout(() => {
+      amountRef.current?.focus();
       tableRef.current?.scrollTo({ top: tableRef.current.scrollHeight, behavior: "smooth" });
     }, 100);
   }
