@@ -6,13 +6,15 @@ function useHealthHit(healthPercent: number) {
   const prevRef = useRef(healthPercent);
   const [hit, setHit] = useState(false);
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     if (healthPercent < prevRef.current) {
       setHit(true);
-      const t = setTimeout(() => setHit(false), 600);
-      prevRef.current = healthPercent;
-      return () => clearTimeout(t);
+      timer = setTimeout(() => setHit(false), 600);
     }
     prevRef.current = healthPercent;
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
   }, [healthPercent]);
   return hit;
 }
@@ -41,6 +43,7 @@ export default function Tracker() {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [xp, setXp] = useState("");
   const [amount, setAmount] = useState("");
+  const [accountId, setAccountId] = useState("");
   const [entryType, setEntryType] = useState<"lost" | "gained">("lost");
   const [startMoneyInput, setStartMoneyInput] = useState(
     store.startingMoney > 0 ? store.startingMoney.toString() : ""
@@ -49,6 +52,20 @@ export default function Tracker() {
   const [errors, setErrors] = useState<{ xp?: string; amount?: string }>({});
   const tableRef = useRef<HTMLDivElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
+  const bankBalancesSet = store.accounts.some(
+    (account) => account.openingBalance > 0,
+  );
+
+  useEffect(() => {
+    if (
+      accountId &&
+      !store.accounts.some((account) => account.id === accountId)
+    ) {
+      setAccountId("");
+    } else if (!accountId && store.accounts.length === 1) {
+      setAccountId(store.accounts[0].id);
+    }
+  }, [store.accounts]);
 
   // Inline edit state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -133,7 +150,13 @@ export default function Tracker() {
   function handleAdd() {
     if (!validate()) return;
     const amt = parseFloat(amount);
-    addEntry({ date, xp: xp.trim(), amount: amt, type: entryType });
+    addEntry({
+      date,
+      xp: xp.trim(),
+      amount: amt,
+      type: entryType,
+      accountId: accountId || null,
+    });
 
     if (entryType === "lost") {
       showToast("damage", `💔 That hurt your wallet — ₹${amt.toLocaleString("en-IN")}`);
@@ -212,13 +235,21 @@ export default function Tracker() {
               className="game-input text-blue-400 font-bold text-lg w-full"
               placeholder="₹0"
               value={startMoneyInput}
+              readOnly={bankBalancesSet}
+              aria-label={
+                bankBalancesSet
+                  ? "Starting money from bank account balances"
+                  : "Manual starting money"
+              }
               onChange={(e) => setStartMoneyInput(e.target.value)}
               onBlur={handleSetStartingMoney}
               onKeyDown={(e) => e.key === "Enter" && handleSetStartingMoney()}
             />
           </div>
           <p className="font-mono-game text-xs text-muted-foreground mt-1">
-            Press Enter to set
+            {bankBalancesSet
+              ? "Total from bank account balances"
+              : "Press Enter to set manually"}
           </p>
         </div>
 
@@ -349,6 +380,29 @@ export default function Tracker() {
               </p>
             )}
           </div>
+        </div>
+
+        <div>
+          <label className="game-label" htmlFor="entry-account">
+            Bank Account
+          </label>
+          <select
+            id="entry-account"
+            data-testid="select-entry-account"
+            className="game-input"
+            value={accountId}
+            onChange={(event) => setAccountId(event.target.value)}
+          >
+            <option value="">Manual / unassigned</option>
+            {store.accounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.name}
+              </option>
+            ))}
+          </select>
+          <p className="font-mono-game text-xs text-muted-foreground mt-1">
+            Choose the account money leaves or enters.
+          </p>
         </div>
 
         <div>
@@ -534,7 +588,10 @@ export default function Tracker() {
                             : "text-green-400"
                         }`}
                       >
-                        {entry.xp}
+                        <span>{entry.xp}</span>
+                        <span className="block truncate text-[10px] text-muted-foreground">
+                          {entry.accountName ?? "Manual / unassigned"}
+                        </span>
                       </td>
                       <td className="table-cell-mobile font-mono-game text-xs md:text-sm py-2.5 px-2 md:px-3 text-red-400 whitespace-nowrap">
                         {entry.type === "lost" ? fmt(entry.amount) : ""}

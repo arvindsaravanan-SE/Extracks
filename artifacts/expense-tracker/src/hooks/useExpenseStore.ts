@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { useUser } from "@clerk/react";
 
 export interface Entry {
   id: string;
@@ -6,66 +7,186 @@ export interface Entry {
   xp: string;
   amount: number;
   type: "lost" | "gained";
+  accountId: string | null;
+  accountName: string | null;
   balance: number;
+}
+
+export interface BankAccount {
+  id: string;
+  name: string;
+  openingBalance: number;
 }
 
 export interface ExpenseStore {
   startingMoney: number;
+  accounts: BankAccount[];
   entries: Entry[];
 }
 
 const STORAGE_KEY = "expense_tracker_data";
 
-function loadFromStorage(): ExpenseStore {
+function loadFromStorage(key: string): ExpenseStore {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<ExpenseStore>;
+      return {
+        startingMoney: Number(parsed.startingMoney) || 0,
+        accounts: Array.isArray(parsed.accounts)
+          ? parsed.accounts
+              .filter((account) => account && typeof account.id === "string")
+              .map((account) => ({
+                id: account.id,
+                name: String(account.name ?? "Bank account"),
+                openingBalance: Math.max(0, Number(account.openingBalance) || 0),
+              }))
+          : [],
+        entries: Array.isArray(parsed.entries)
+          ? parsed.entries.map((entry) => ({
+              ...entry,
+              accountId:
+                typeof entry.accountId === "string" ? entry.accountId : null,
+              accountName:
+                typeof entry.accountName === "string" ? entry.accountName : null,
+            }))
+          : [],
+      };
+    }
   } catch {
     /* ignore */
   }
-  return { startingMoney: 0, entries: [] };
+  return { startingMoney: 0, accounts: [], entries: [] };
 }
 
-function saveToStorage(store: ExpenseStore) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+function saveToStorage(key: string, store: ExpenseStore) {
+  localStorage.setItem(key, JSON.stringify(store));
+}
+
+function getOpeningMoney(store: ExpenseStore): number {
+  const bankBalances = store.accounts.reduce(
+    (sum, account) => sum + account.openingBalance,
+    0,
+  );
+  return bankBalances > 0 ? bankBalances : store.startingMoney;
 }
 
 export function useExpenseStore() {
-  const [store, setStore] = useState<ExpenseStore>(loadFromStorage);
+  const { user, isLoaded } = useUser();
+  const storageKey = user?.id ? `${STORAGE_KEY}:${user.id}` : STORAGE_KEY;
+  const [store, setStore] = useState<ExpenseStore>(() =>
+    loadFromStorage(storageKey),
+  );
+  const [loadedStorageKey, setLoadedStorageKey] = useState(storageKey);
 
   useEffect(() => {
-    saveToStorage(store);
-  }, [store]);
+    if (loadedStorageKey === storageKey) return;
+    setStore(loadFromStorage(storageKey));
+    setLoadedStorageKey(storageKey);
+  }, [loadedStorageKey, storageKey]);
+
+  useEffect(() => {
+    if (!isLoaded || loadedStorageKey !== storageKey) return;
+    saveToStorage(storageKey, store);
+  }, [isLoaded, loadedStorageKey, storageKey, store]);
+
+  const openingMoney = getOpeningMoney(store);
+  const entries = useMemo(
+    () => recalcEntries(store.entries, openingMoney),
+    [store.entries, openingMoney],
+  );
+  const visibleStore = useMemo(
+    () => ({ ...store, startingMoney: openingMoney, entries }),
+    [store, openingMoney, entries],
+  );
 
   const setStartingMoney = useCallback((amount: number) => {
     setStore((prev) => {
       const next = { ...prev, startingMoney: amount };
-      // Recalculate all balances from new starting money
-      const recalculated = recalcEntries(next.entries, amount);
-      return { ...next, entries: recalculated };
+      return {
+        ...next,
+        entries: recalcEntries(next.entries, getOpeningMoney(next)),
+      };
+    });
+  }, []);
+
+  const addBankAccount = useCallback((name: string, openingBalance: number) => {
+    setStore((prev) => {
+      const next = {
+        ...prev,
+        accounts: [
+          ...prev.accounts,
+          {
+            id: crypto.randomUUID(),
+            name: name.trim(),
+            openingBalance,
+          },
+        ],
+      };
+      return {
+        ...next,
+        entries: recalcEntries(next.entries, getOpeningMoney(next)),
+      };
+    });
+  }, []);
+
+  const updateBankAccount = useCallback(
+    (id: string, name: string, openingBalance: number) => {
+      setStore((prev) => {
+        const next = {
+          ...prev,
+          accounts: prev.accounts.map((account) =>
+            account.id === id
+              ? { ...account, name: name.trim(), openingBalance }
+              : account,
+          ),
+        };
+        return {
+          ...next,
+          entries: recalcEntries(next.entries, getOpeningMoney(next)),
+        };
+      });
+    },
+    [],
+  );
+
+  const deleteBankAccount = useCallback((id: string) => {
+    setStore((prev) => {
+      const next = {
+        ...prev,
+        accounts: prev.accounts.filter((account) => account.id !== id),
+      };
+      return {
+        ...next,
+        entries: recalcEntries(next.entries, getOpeningMoney(next)),
+      };
     });
   }, []);
 
   const addEntry = useCallback(
-    (entry: Omit<Entry, "id" | "balance">) => {
+    (
+      entry: Omit<Entry, "id" | "balance" | "accountName"> & {
+        accountId: string | null;
+      },
+    ) => {
       setStore((prev) => {
-        const lastBalance =
-          prev.entries.length > 0
-            ? prev.entries[prev.entries.length - 1].balance
-            : prev.startingMoney;
-
-        const balance =
-          entry.type === "gained"
-            ? lastBalance + entry.amount
-            : lastBalance - entry.amount;
-
+        const account = prev.accounts.find(
+          (candidate) => candidate.id === entry.accountId,
+        );
         const newEntry: Entry = {
           ...entry,
+          accountName: account?.name ?? null,
           id: crypto.randomUUID(),
-          balance,
+          balance: 0,
         };
 
-        return { ...prev, entries: [...prev.entries, newEntry] };
+        return {
+          ...prev,
+          entries: recalcEntries(
+            [...prev.entries, newEntry],
+            getOpeningMoney(prev),
+          ),
+        };
       });
     },
     []
@@ -74,7 +195,7 @@ export function useExpenseStore() {
   const deleteEntry = useCallback((id: string) => {
     setStore((prev) => {
       const filtered = prev.entries.filter((e) => e.id !== id);
-      const recalculated = recalcEntries(filtered, prev.startingMoney);
+      const recalculated = recalcEntries(filtered, getOpeningMoney(prev));
       return { ...prev, entries: recalculated };
     });
   }, []);
@@ -85,7 +206,7 @@ export function useExpenseStore() {
         const updated = prev.entries.map((e) =>
           e.id === id ? { ...e, ...fields } : e
         );
-        const recalculated = recalcEntries(updated, prev.startingMoney);
+        const recalculated = recalcEntries(updated, getOpeningMoney(prev));
         return { ...prev, entries: recalculated };
       });
     },
@@ -93,37 +214,37 @@ export function useExpenseStore() {
   );
 
   const clearAll = useCallback(() => {
-    setStore({ startingMoney: 0, entries: [] });
+    setStore({ startingMoney: 0, accounts: [], entries: [] });
   }, []);
 
   // Derived values
   const currentBalance =
-    store.entries.length > 0
-      ? store.entries[store.entries.length - 1].balance
-      : store.startingMoney;
+    entries.length > 0
+      ? entries[entries.length - 1].balance
+      : openingMoney;
 
-  const totalLost = store.entries
+  const totalLost = entries
     .filter((e) => e.type === "lost")
     .reduce((sum, e) => sum + e.amount, 0);
 
-  const totalGained = store.entries
+  const totalGained = entries
     .filter((e) => e.type === "gained")
     .reduce((sum, e) => sum + e.amount, 0);
 
-  const streak = calculateStreak(store.entries);
+  const streak = calculateStreak(entries);
 
   const healthPercent =
-    store.startingMoney > 0
-      ? Math.max(0, (currentBalance / store.startingMoney) * 100)
+    openingMoney > 0
+      ? Math.max(0, (currentBalance / openingMoney) * 100)
       : currentBalance > 0
       ? 100
       : 0;
 
-  const totalSavings = currentBalance - store.startingMoney;
+  const totalSavings = currentBalance - openingMoney;
   const hasAchievement = totalSavings > 5000;
 
   return {
-    store,
+    store: visibleStore,
     currentBalance,
     totalLost,
     totalGained,
@@ -131,6 +252,9 @@ export function useExpenseStore() {
     healthPercent,
     hasAchievement,
     setStartingMoney,
+    addBankAccount,
+    updateBankAccount,
+    deleteBankAccount,
     addEntry,
     deleteEntry,
     updateEntry,

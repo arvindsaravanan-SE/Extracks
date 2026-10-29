@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useExpenseStore } from "@/hooks/useExpenseStore";
 import { BarChart3 } from "lucide-react";
 
@@ -64,6 +64,17 @@ export default function Analytics() {
   const chartInstanceRef = useRef<unknown>(null);
 
   const data = aggregateData(store.entries, tab);
+  const accountActivity = useMemo(() => {
+    const grouped = new Map<string, { spent: number; received: number }>();
+    for (const entry of store.entries) {
+      const name = entry.accountName ?? "Manual / unassigned";
+      const totals = grouped.get(name) ?? { spent: 0, received: 0 };
+      if (entry.type === "lost") totals.spent += entry.amount;
+      else totals.received += entry.amount;
+      grouped.set(name, totals);
+    }
+    return [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [store.entries]);
 
   const totalSpent = data.reduce((s, d) => s + d.value, 0);
   const avgSpent = data.length > 0 ? totalSpent / data.length : 0;
@@ -146,7 +157,7 @@ export default function Analytics() {
               },
               callbacks: {
                 label: (ctx) =>
-                  `  ₹${ctx.parsed.y.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`,
+                  `  ₹${Number(ctx.parsed.y ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`,
               },
             },
           },
@@ -318,6 +329,50 @@ export default function Analytics() {
                     </tr>
                   );
                 })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {accountActivity.length > 0 && (
+        <div className="section-card space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-orbitron text-sm font-bold tracking-widest text-muted-foreground">
+              ACCOUNT ACTIVITY
+            </h2>
+            <span className="font-mono-game text-xs text-muted-foreground">
+              By selected account
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  {["ACCOUNT", "SPENT", "RECEIVED"].map((heading) => (
+                    <th
+                      key={heading}
+                      className="py-2 px-2 text-left font-orbitron text-[10px] tracking-widest text-muted-foreground"
+                    >
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {accountActivity.map(([name, totals]) => (
+                  <tr key={name} className="border-b border-border/30">
+                    <td className="py-2.5 px-2 font-mono-game text-xs text-foreground">
+                      {name}
+                    </td>
+                    <td className="py-2.5 px-2 font-mono-game text-xs font-bold text-red-400">
+                      {fmt(totals.spent)}
+                    </td>
+                    <td className="py-2.5 px-2 font-mono-game text-xs font-bold text-green-400">
+                      {fmt(totals.received)}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

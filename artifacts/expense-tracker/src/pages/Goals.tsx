@@ -1,21 +1,22 @@
 import { useState, useEffect } from "react";
+import { useUser } from "@clerk/react";
 import { useExpenseStore } from "@/hooks/useExpenseStore";
 import { Target, Flame, Calendar, TrendingUp, AlertTriangle, Trophy, ChevronDown, ChevronUp } from "lucide-react";
 
 const GOAL_KEY = "expense_tracker_goal";
 const DAILY_LIMIT_KEY = "expense_tracker_daily_limit";
 
-function loadGoal(): number {
+function loadGoal(key: string): number {
   try {
-    const raw = localStorage.getItem(GOAL_KEY);
+    const raw = localStorage.getItem(key);
     if (raw) return parseFloat(raw) || 0;
   } catch { /* ignore */ }
   return 0;
 }
 
-function loadDailyLimit(): number {
+function loadDailyLimit(key: string): number {
   try {
-    const raw = localStorage.getItem(DAILY_LIMIT_KEY);
+    const raw = localStorage.getItem(key);
     if (raw) return parseFloat(raw) || 500;
   } catch { /* ignore */ }
   return 500;
@@ -37,23 +38,52 @@ function isLastDayOfMonth(): boolean {
 }
 
 export default function Goals() {
+  const { user, isLoaded } = useUser();
+  const goalKey = user?.id ? `${GOAL_KEY}:${user.id}` : GOAL_KEY;
+  const limitKey = user?.id ? `${DAILY_LIMIT_KEY}:${user.id}` : DAILY_LIMIT_KEY;
   const { store } = useExpenseStore();
-  const [savingsGoal, setSavingsGoalState] = useState<number>(loadGoal);
-  const [goalInput, setGoalInput] = useState(
-    loadGoal() > 0 ? loadGoal().toString() : ""
+  const [savingsGoal, setSavingsGoalState] = useState<number>(() =>
+    loadGoal(goalKey),
   );
-  const [dailyLimit, setDailyLimitState] = useState<number>(loadDailyLimit);
-  const [limitInput, setLimitInput] = useState(loadDailyLimit().toString());
+  const [goalInput, setGoalInput] = useState(
+    loadGoal(goalKey) > 0 ? loadGoal(goalKey).toString() : ""
+  );
+  const [dailyLimit, setDailyLimitState] = useState<number>(() =>
+    loadDailyLimit(limitKey),
+  );
+  const [limitInput, setLimitInput] = useState(() =>
+    loadDailyLimit(limitKey).toString(),
+  );
   const [showNoSpendDates, setShowNoSpendDates] = useState(false);
   const [showStreakDates, setShowStreakDates] = useState(false);
+  const [loadedGoalKey, setLoadedGoalKey] = useState(goalKey);
+  const [loadedLimitKey, setLoadedLimitKey] = useState(limitKey);
 
   useEffect(() => {
-    localStorage.setItem(GOAL_KEY, savingsGoal.toString());
-  }, [savingsGoal]);
+    if (loadedGoalKey === goalKey) return;
+    const nextGoal = loadGoal(goalKey);
+    setSavingsGoalState(nextGoal);
+    setGoalInput(nextGoal > 0 ? nextGoal.toString() : "");
+    setLoadedGoalKey(goalKey);
+  }, [goalKey, loadedGoalKey]);
 
   useEffect(() => {
-    localStorage.setItem(DAILY_LIMIT_KEY, dailyLimit.toString());
-  }, [dailyLimit]);
+    if (loadedLimitKey === limitKey) return;
+    const nextLimit = loadDailyLimit(limitKey);
+    setDailyLimitState(nextLimit);
+    setLimitInput(nextLimit.toString());
+    setLoadedLimitKey(limitKey);
+  }, [limitKey, loadedLimitKey]);
+
+  useEffect(() => {
+    if (!isLoaded || loadedGoalKey !== goalKey) return;
+    localStorage.setItem(goalKey, savingsGoal.toString());
+  }, [goalKey, isLoaded, loadedGoalKey, savingsGoal]);
+
+  useEffect(() => {
+    if (!isLoaded || loadedLimitKey !== limitKey) return;
+    localStorage.setItem(limitKey, dailyLimit.toString());
+  }, [dailyLimit, isLoaded, limitKey, loadedLimitKey]);
 
   function handleSetGoal() {
     const val = parseFloat(goalInput);
