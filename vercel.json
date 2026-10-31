@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @workspace/expense-tracker exec sh -c 'vite build --config vite.config.ts && rm -rf ../../public && cp -r dist/public ../../public'",
-  "outputDirectory": "public",
+  "buildCommand": "pnpm --filter @workspace/expense-tracker exec sh -c 'vite build --config vite.config.ts && rm -rf ../../site site && cp -r dist/public ../../site && cp -r dist/public site'",
+  "outputDirectory": "site",
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }
