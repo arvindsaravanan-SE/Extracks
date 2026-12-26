@@ -1,0 +1,21 @@
+
+{
+  "id": "/",
+  "name": "Extrackz",
+  "short_name": "Extrackz",
+  "description": "Smart Personal Money Health Tracker",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111216",
+  "theme_color": "#111216",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
